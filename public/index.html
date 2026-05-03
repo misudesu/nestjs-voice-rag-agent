@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Free AI Voice Agent</title>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <style>
+        :root {
+            --primary: #00d2ff;
+            --bg: #0a0a0a;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 24px;
+            padding: 40px;
+            text-align: center;
+            width: 400px;
+        }
+
+        .orb {
+            width: 120px;
+            height: 120px;
+            background: linear-gradient(45deg, #00d2ff, #3a7bd5);
+            border-radius: 50%;
+            margin: 30px auto;
+            cursor: pointer;
+            transition: 0.4s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+
+        .orb.recording {
+            transform: scale(1.1);
+            animation: pulse 1.5s infinite;
+            background: #00d2ff;
+            box-shadow: 0 0 50px rgba(0, 210, 255, 0.6);
+        }
+
+        @keyframes pulse {
+            0% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.5;
+            }
+
+            100% {
+                opacity: 1;
+            }
+        }
+
+        #transcript {
+            color: #888;
+            font-size: 14px;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="glass">
+        <h1>Free AI Agent</h1>
+        <p style="color:#666">No login required. Just talk!</p>
+        <div id="recordBtn" class="orb">SPEAK</div>
+        <div id="transcript">Click and hold to talk to the AI</div>
+    </div>
+
+    <script>
+        const socket = io('http://localhost:3000'); // No auth object needed
+        const recordBtn = document.getElementById('recordBtn');
+        let mediaRecorder, chunks = [];
+
+        socket.on('ai-reply', (data) => {
+            document.getElementById('transcript').innerText = "AI: " + data.text;
+            const blob = new Blob([data.audio], { type: 'audio/wav' });
+            new Audio(URL.createObjectURL(blob)).play();
+        });
+
+        recordBtn.onmousedown = async () => {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            mediaRecorder = new MediaRecorder(stream);
+            mediaRecorder.ondataavailable = e => chunks.push(e.data);
+            mediaRecorder.onstop = async () => {
+                const buffer = await new Blob(chunks).arrayBuffer();
+                socket.emit('process-voice', { audio: buffer });
+                chunks = [];
+            };
+            mediaRecorder.start();
+            recordBtn.classList.add('recording');
+        };
+
+        recordBtn.onmouseup = () => {
+            mediaRecorder.stop();
+            recordBtn.classList.remove('recording');
+        };
+    </script>
+</body>
+
+</html>
